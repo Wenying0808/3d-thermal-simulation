@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Delta Research Institute · 3D Thermal Simulation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Sora:wght@300;400;600;700&display=swap');
+
+  :root {
+    --bg: #050810;
+    --surface: #0a0f1e;
+    --surface2: #0f1628;
+    --border: rgba(99,179,237,0.12);
+    --accent: #63b3ed;
+    --accent2: #f6ad55;
+    --danger: #fc8181;
+    --success: #68d391;
+    --text: #e2e8f0;
+    --muted: #718096;
+    --cold: #3182ce;
+    --hot: #e53e3e;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Sora', sans-serif;
+    height: 100vh;
+    display: grid;
+    grid-template-rows: 48px 1fr;
+    grid-template-columns: 260px 1fr 280px;
+    overflow: hidden;
+  }
+
+  /* ── HEADER ── */
+  header {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 0 20px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    z-index: 10;
+  }
+  .logo {
+    display: flex; align-items: center; gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.12em; color: var(--accent);
+    text-transform: uppercase;
+  }
+  .logo-icon {
+    width: 22px; height: 22px;
+    background: linear-gradient(135deg, var(--accent), #9f7aea);
+    border-radius: 4px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+  }
+  .header-title {
+    font-size: 12px; font-weight: 600; color: var(--text);
+    flex: 1; padding-left: 16px; border-left: 1px solid var(--border);
+  }
+  .header-title span { color: var(--muted); font-weight: 300; }
+  .status-pill {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(104,211,145,0.08);
+    border: 1px solid rgba(104,211,145,0.2);
+    border-radius: 20px; padding: 3px 10px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--success);
+    letter-spacing: 0.08em;
+  }
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--success);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* ── LEFT PANEL ── */
+  .panel-left {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 16px;
+    overflow-y: auto;
+  }
+  .panel-section-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px; font-weight: 700;
+    letter-spacing: 0.15em; color: var(--muted);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 6px; margin-bottom: 6px;
+  }
+
+  /* Timeline */
+  .timeline { display: flex; flex-direction: column; gap: 4px; }
+  .time-btn {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 10px; border-radius: 6px;
+    background: transparent; border: 1px solid transparent;
+    cursor: pointer; transition: all 0.18s;
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--muted); text-align: left; width: 100%;
+  }
+  .time-btn:hover { background: var(--surface2); color: var(--text); }
+  .time-btn.active {
+    background: rgba(99,179,237,0.08);
+    border-color: rgba(99,179,237,0.25);
+    color: var(--accent);
+  }
+  .time-btn .time-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+  .time-btn .time-label { flex: 1; }
+  .time-btn .time-peak {
+    font-size: 9px; padding: 2px 5px; border-radius: 3px;
+    background: rgba(252,129,129,0.15); color: var(--danger);
+  }
+
+  /* Play controls */
+  .play-controls {
+    display: flex; gap: 6px; align-items: center;
+  }
+  .btn-icon {
+    width: 32px; height: 32px; border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--text); transition: all 0.15s; font-size: 13px;
+  }
+  .btn-icon:hover { background: rgba(99,179,237,0.1); border-color: var(--accent); color: var(--accent); }
+  .btn-icon.active { background: rgba(99,179,237,0.15); border-color: var(--accent); color: var(--accent); }
+  .speed-label {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--muted); margin-left: auto;
+  }
+
+  /* Legend */
+  .legend-gradient {
+    height: 10px; border-radius: 4px; width: 100%;
+    background: linear-gradient(to right, #3182ce, #63b3ed, #f6e05e, #ed8936, #e53e3e);
+    margin: 6px 0 3px;
+  }
+  .legend-labels {
+    display: flex; justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; color: var(--muted);
+  }
+
+  /* Stats */
+  .stat-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .stat-label { font-size: 11px; color: var(--muted); }
+  .stat-value {
+    font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 500;
+  }
+  .stat-value.hot { color: var(--danger); }
+  .stat-value.warm { color: var(--accent2); }
+  .stat-value.cool { color: var(--accent); }
+
+  /* ── CANVAS AREA ── */
+  #canvas-wrap {
+    position: relative; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 40%, #0d1535 0%, #050810 70%);
+  }
+  #three-canvas { display: block; width: 100%; height: 100%; }
+
+  /* Tooltip */
+  #tooltip {
+    position: absolute; pointer-events: none;
+    background: rgba(10,15,30,0.95);
+    border: 1px solid rgba(99,179,237,0.3);
+    border-radius: 8px; padding: 10px 14px;
+    min-width: 180px; opacity: 0; transition: opacity 0.15s;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+  }
+  #tooltip.visible { opacity: 1; }
+  .tt-header {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px; color: var(--accent); font-weight: 700;
+    letter-spacing: 0.08em; margin-bottom: 8px;
+    border-bottom: 1px solid var(--border); padding-bottom: 5px;
+  }
+  .tt-row {
+    display: flex; justify-content: space-between; gap: 16px;
+    font-size: 11px; padding: 2px 0;
+  }
+  .tt-key { color: var(--muted); }
+  .tt-val { font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+
+  /* Overlay labels */
+  .canvas-badge {
+    position: absolute; top: 14px; left: 14px;
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    color: rgba(99,179,237,0.4); letter-spacing: 0.12em;
+    text-transform: uppercase; pointer-events: none;
+  }
+  .canvas-badge strong { color: rgba(99,179,237,0.7); }
+
+  /* ── RIGHT PANEL ── */
+  .panel-right {
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    padding: 16px;
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto;
+  }
+
+  /* Alert list */
+  .alert-item {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px; padding: 10px 12px;
+    transition: all 0.15s; cursor: pointer;
+  }
+  .alert-item:hover { border-color: rgba(252,129,129,0.3); }
+  .alert-item.critical { border-left: 3px solid var(--danger); }
+  .alert-item.warning { border-left: 3px solid var(--accent2); }
+  .alert-header {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 4px;
+  }
+  .alert-id {
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    font-weight: 700; color: var(--text);
+  }
+  .alert-badge {
+    font-size: 9px; padding: 2px 6px; border-radius: 3px;
+    font-family: 'JetBrains Mono', monospace; font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .alert-badge.critical { background: rgba(252,129,129,0.15); color: var(--danger); }
+  .alert-badge.warning { background: rgba(246,173,85,0.15); color: var(--accent2); }
+  .alert-desc { font-size: 11px; color: var(--muted); margin-bottom: 5px; }
+  .alert-meta {
+    display: flex; gap: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 9px; color: rgba(113,128,150,0.7);
+  }
+
+  /* Rack overview */
+  .rack-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+  }
+  .rack-mini {
+    aspect-ratio: 1;
+    border-radius: 4px; border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'JetBrains Mono', monospace; font-size: 9px;
+    color: var(--bg); font-weight: 700; cursor: pointer;
+    transition: transform 0.12s;
+  }
+  .rack-mini:hover { transform: scale(1.05); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">△</div>
+    Delta RI
+  </div>
+  <div class="header-title">
+    3D Thermal Simulation Dashboard <span>· AI Server Infrastructure</span>
+  </div>
+  <div class="status-pill">
+    <div class="status-dot"></div>
+    LIVE SIM
+  </div>
+</header>
+
+<!-- LEFT PANEL -->
+<div class="panel-left">
+  <div>
+    <div class="panel-section-label">Time Sequence</div>
+    <div class="timeline" id="timeline"></div>
+  </div>
+
+  <div>
+    <div class="panel-section-label">Playback</div>
+    <div class="play-controls">
+      <button class="btn-icon" id="btn-prev" title="Previous">◀</button>
+      <button class="btn-icon" id="btn-play" title="Play/Pause">▶</button>
+      <button class="btn-icon" id="btn-next" title="Next">▶▶</button>
+      <span class="speed-label" id="speed-label">1×</span>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel-section-label">Temperature Legend</div>
+    <div class="legend-gradient"></div>
+    <div class="legend-labels">
+      <span>20°C</span><span>35°C</span><span>50°C</span><span>65°C</span><span>80°C+</span>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel-section-label">Current Snapshot</div>
+    <div id="stats-block">
+      <div class="stat-row">
+        <span class="stat-label">Peak Temp</span>
+        <span class="stat-value hot" id="stat-peak">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Avg Temp</span>
+        <span class="stat-value warm" id="stat-avg">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Critical Slots</span>
+        <span class="stat-value hot" id="stat-critical">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">Total Power</span>
+        <span class="stat-value cool" id="stat-power">—</span>
+      </div>
+      <div class="stat-row">
+        <span class="stat-label">PUE</span>
+        <span class="stat-value" id="stat-pue">—</span>
+      </div>
+    </div>
+  </div>
+
+  <div>
+    <div class="panel-section-label">Controls</div>
+    <div style="font-size:10px; color: var(--muted); line-height: 1.7;">
+      <div>🖱 Drag · Rotate scene</div>
+      <div>⚙ Scroll · Zoom in/out</div>
+      <div>👆 Hover · Inspect slot</div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN CANVAS -->
+<div id="canvas-wrap">
+  <canvas id="three-canvas"></canvas>
+  <div class="canvas-badge">
+    <strong>RACK VIEW</strong> · 3D Thermal Map · <span id="time-badge">T+00:00</span>
+  </div>
+  <div id="tooltip">
+    <div class="tt-header" id="tt-id">SLOT A1-01</div>
+    <div class="tt-row"><span class="tt-key">Model</span><span class="tt-val" id="tt-model">—</span></div>
+    <div class="tt-row"><span class="tt-key">Temperature</span><span class="tt-val" id="tt-temp">—</span></div>
+    <div class="tt-row"><span class="tt-key">CPU Usage</span><span class="tt-val" id="tt-cpu">—</span></div>
+    <div class="tt-row"><span class="tt-key">Power Draw</span><span class="tt-val" id="tt-power">—</span></div>
+    <div class="tt-row"><span class="tt-key">Status</span><span class="tt-val" id="tt-status">—</span></div>
+  </div>
+</div>
+
+<!-- RIGHT PANEL -->
+<div class="panel-right">
+  <div>
+    <div class="panel-section-label">Thermal Alerts</div>
+    <div id="alert-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+  </div>
+  <div>
+    <div class="panel-section-label">Rack Overview</div>
+    <div class="rack-grid" id="rack-overview"></div>
+  </div>
+</div>
+
+<!-- THREE.JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+/* ═══════════════════════════════════════════════════════
+   MOCK DATA GENERATOR
+   4 racks × 12 slots × 6 time snapshots
+═══════════════════════════════════════════════════════ */
+const RACK_COUNT  = 4;
+const SLOT_COUNT  = 12;  // per rack
+const TIME_LABELS = ['00:00','04:00','08:00','12:00','16:00','20:00'];
+const SERVER_MODELS = [
+  'DL360 Gen10','DL380 Gen10','R740xd','PowerEdge R750',
+  'ThinkSystem SR650','ProLiant DL560','UCS C220 M6','UCS C240 M6'
+];
+
+function seededRand(seed) {
+  let s = seed;
+  return () => { s = (s * 16807 + 0) % 2147483647; return (s - 1) / 2147483646; };
+}
+
+function generateData() {
+  const data = [];
+  for (let t = 0; t < 6; t++) {
+    const snapshot = [];
+    const rng = seededRand(t * 137 + 42);
+    // Base peak hour pattern – hottest at 08:00 & 16:00
+    const heatBias = [0, 0.1, 0.45, 0.3, 0.55, 0.2][t];
+    for (let r = 0; r < RACK_COUNT; r++) {
+      const rack = [];
+      for (let s = 0; s < SLOT_COUNT; s++) {
+        const base = 22 + heatBias * 38 + rng() * 12;
+        // Hotspot zones
+        const hotspot = (r === 1 && s >= 8) || (r === 2 && s >= 6) ? 10 + rng()*15 : 0;
+        const temp = Math.min(85, base + hotspot + rng() * 5);
+        rack.push({
+          temp: parseFloat(temp.toFixed(1)),
+          cpu:  parseFloat((40 + rng()*55).toFixed(1)),
+          power: parseFloat((120 + temp * 3.2 + rng()*40).toFixed(0)),
+          model: SERVER_MODELS[Math.floor(rng() * SERVER_MODELS.length)],
+          rackId: r,
+          slotId: s
+        });
+      }
+      snapshot.push(rack);
+    }
+    data.push(snapshot);
+  }
+  return data;
+}
+
+const SIM_DATA = generateData();
+
+/* ═══════════════════════════════════════════════════════
+   COLOR UTILITY
+═══════════════════════════════════════════════════════ */
+function tempColor(temp) {
+  // 20°C → 80°C range → blue → cyan → yellow → orange → red
+  const t = Math.max(0, Math.min(1, (temp - 20) / 60));
+  let r, g, b;
+  if (t < 0.25) {
+    const s = t / 0.25;
+    r = 0.1; g = 0.4 + s * 0.4; b = 0.9 - s * 0.1;
+  } else if (t < 0.5) {
+    const s = (t - 0.25) / 0.25;
+    r = s * 0.8; g = 0.85; b = 0.5 - s * 0.4;
+  } else if (t < 0.75) {
+    const s = (t - 0.5) / 0.25;
+    r = 0.85 + s * 0.1; g = 0.85 - s * 0.5; b = 0.1;
+  } else {
+    const s = (t - 0.75) / 0.25;
+    r = 0.95; g = 0.35 - s * 0.3; b = 0.05;
+  }
+  return new THREE.Color(r, g, b);
+}
+
+function tempStatus(temp) {
+  if (temp >= 70) return { label: 'CRITICAL', color: '#fc8181' };
+  if (temp >= 55) return { label: 'WARNING',  color: '#f6ad55' };
+  if (temp >= 40) return { label: 'NORMAL',   color: '#f6e05e' };
+  return { label: 'COOL', color: '#63b3ed' };
+}
+
+/* ═══════════════════════════════════════════════════════
+   THREE.JS SETUP
+═══════════════════════════════════════════════════════ */
+const canvas   = document.getElementById('three-canvas');
+const wrap     = document.getElementById('canvas-wrap');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.1;
+
+const scene  = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x050810, 0.045);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
+camera.position.set(0, 10, 22);
+camera.lookAt(0, 2, 0);
+
+/* ── OrbitControls (inline — no import needed) ── */
+class OrbitControls {
+  constructor(camera, domElement) {
+    this.camera     = camera;
+    this.domElement = domElement;
+    this.target     = new THREE.Vector3(0, 2, 0);
+    this._spherical  = new THREE.Spherical().setFromVector3(
+      camera.position.clone().sub(this.target)
+    );
+    this._dragging   = false;
+    this._lastMouse  = { x: 0, y: 0 };
+    this._minDist    = 6;
+    this._maxDist    = 50;
+    this._minPolar   = 0.2;
+    this._maxPolar   = Math.PI / 2;
+
+    domElement.addEventListener('mousedown',  e => this._onDown(e));
+    domElement.addEventListener('mousemove',  e => this._onMove(e));
+    domElement.addEventListener('mouseup',    () => { this._dragging = false; });
+    domElement.addEventListener('wheel',      e => this._onWheel(e), { passive: false });
+    domElement.addEventListener('contextmenu',e => e.preventDefault());
+
+    domElement.addEventListener('touchstart', e => this._onTouchStart(e), { passive: true });
+    domElement.addEventListener('touchmove',  e => this._onTouchMove(e),  { passive: true });
+    domElement.addEventListener('touchend',   () => { this._dragging = false; });
+  }
+  _onDown(e) {
+    if (e.button !== 0) return;
+    this._dragging = true;
+    this._lastMouse = { x: e.clientX, y: e.clientY };
+  }
+  _onMove(e) {
+    if (!this._dragging) return;
+    const dx = e.clientX - this._lastMouse.x;
+    const dy = e.clientY - this._lastMouse.y;
+    this._lastMouse = { x: e.clientX, y: e.clientY };
+    this._spherical.theta -= dx * 0.01;
+    this._spherical.phi   -= dy * 0.01;
+    this._spherical.phi = Math.max(this._minPolar, Math.min(this._maxPolar, this._spherical.phi));
+    this._update();
+  }
+  _onWheel(e) {
+    e.preventDefault();
+    this._spherical.radius = Math.max(this._minDist,
+      Math.min(this._maxDist, this._spherical.radius + e.deltaY * 0.05));
+    this._update();
+  }
+  _onTouchStart(e) {
+    if (e.touches.length !== 1) return;
+    this._dragging = true;
+    this._lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+  }
+  _onTouchMove(e) {
+    if (!this._dragging || e.touches.length !== 1) return;
+    const dx = e.touches[0].clientX - this._lastMouse.x;
+    const dy = e.touches[0].clientY - this._lastMouse.y;
+    this._lastMouse = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+    this._spherical.theta -= dx * 0.012;
+    this._spherical.phi   -= dy * 0.012;
+    this._spherical.phi = Math.max(this._minPolar, Math.min(this._maxPolar, this._spherical.phi));
+    this._update();
+  }
+  _update() {
+    const pos = new THREE.Vector3().setFromSpherical(this._spherical);
+    this.camera.position.copy(this.target).add(pos);
+    this.camera.lookAt(this.target);
+  }
+}
+
+const controls = new OrbitControls(camera, canvas);
+
+/* ── LIGHTS ── */
+const ambientLight = new THREE.AmbientLight(0x0a1530, 2.5);
+scene.add(ambientLight);
+
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+dirLight.position.set(10, 20, 10);
+dirLight.castShadow = true;
+dirLight.shadow.mapSize.set(2048, 2048);
+scene.add(dirLight);
+
+const pointLight1 = new THREE.PointLight(0x3182ce, 2, 30);
+pointLight1.position.set(-8, 8, 0);
+scene.add(pointLight1);
+
+const pointLight2 = new THREE.PointLight(0x9f7aea, 1.5, 30);
+pointLight2.position.set(8, 6, 5);
+scene.add(pointLight2);
+
+/* ── FLOOR GRID ── */
+const gridHelper = new THREE.GridHelper(40, 30, 0x1a2744, 0x0f1a30);
+gridHelper.position.y = -0.01;
+scene.add(gridHelper);
+
+/* ── RACK GEOMETRY ── */
+const RACK_W = 1.4;
+const RACK_H = 10;
+const RACK_D = 1.8;
+const SLOT_H = 0.6;
+const SLOT_PAD = 0.04;
+const RACK_GAP = 2.8;
+
+const rackMeshes = []; // flat list of { mesh, rackId, slotId }
+const rackGroups = [];
+
+// Materials cache
+const matCache = {};
+function slotMat(color) {
+  const k = color.getHexString();
+  if (!matCache[k]) {
+    matCache[k] = new THREE.MeshStandardMaterial({
+      color, roughness: 0.3, metalness: 0.65,
+      emissive: color.clone().multiplyScalar(0.3)
+    });
+  }
+  return matCache[k];
+}
+
+function buildRacks(snapshot) {
+  // Clear old racks
+  rackGroups.forEach(g => scene.remove(g));
+  rackGroups.length = 0;
+  rackMeshes.length = 0;
+
+  const totalW = RACK_COUNT * RACK_W + (RACK_COUNT - 1) * (RACK_GAP - RACK_W);
+  const startX = -totalW / 2 + RACK_W / 2;
+
+  for (let r = 0; r < RACK_COUNT; r++) {
+    const group = new THREE.Group();
+    const x = startX + r * RACK_GAP;
+
+    // Rack frame
+    const frameGeo = new THREE.BoxGeometry(RACK_W + 0.1, RACK_H + 0.3, RACK_D + 0.1);
+    const frameMat = new THREE.MeshStandardMaterial({
+      color: 0x0d1a2e, roughness: 0.8, metalness: 0.4,
+      transparent: true, opacity: 0.5, wireframe: false
+    });
+    const frame = new THREE.Mesh(frameGeo, frameMat);
+    frame.position.set(x, RACK_H / 2 - 0.15, 0);
+    scene.add(frame);
+    rackGroups.push(frame);
+
+    // Rack edge wireframe accent
+    const wireGeo = new THREE.EdgesGeometry(frameGeo);
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x1a3560, linewidth: 1 });
+    const wireframe = new THREE.LineSegments(wireGeo, wireMat);
+    wireframe.position.copy(frame.position);
+    scene.add(wireframe);
+    rackGroups.push(wireframe);
+
+    // Rack label
+    // (labels handled via HTML overlay for sharp text)
+
+    for (let s = 0; s < SLOT_COUNT; s++) {
+      const slotData = snapshot[r][s];
+      const color = tempColor(slotData.temp);
+      const geo = new THREE.BoxGeometry(
+        RACK_W - SLOT_PAD * 2,
+        SLOT_H - SLOT_PAD * 2,
+        RACK_D - SLOT_PAD * 2
+      );
+      const mat = new THREE.MeshStandardMaterial({
+        color, roughness: 0.25, metalness: 0.7,
+        emissive: color.clone().multiplyScalar(0.4)
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(
+        x,
+        s * SLOT_H + SLOT_H / 2,
+        0
+      );
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData = { rackId: r, slotId: s };
+      scene.add(mesh);
+      rackGroups.push(mesh);
+      rackMeshes.push({ mesh, rackId: r, slotId: s });
+    }
+    group.position.x = x;
+    rackGroups.push(group);
+    scene.add(group);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   RAYCASTER / HOVER
+═══════════════════════════════════════════════════════ */
+const raycaster = new THREE.Raycaster();
+const mouse     = new THREE.Vector2();
+const tooltip   = document.getElementById('tooltip');
+let hoveredMesh = null;
+let currentSnapshot = SIM_DATA[0];
+let currentTimeIdx  = 0;
+
+canvas.addEventListener('mousemove', e => {
+  const rect = canvas.getBoundingClientRect();
+  mouse.x =  ((e.clientX - rect.left)  / rect.width)  * 2 - 1;
+  mouse.y = -((e.clientY - rect.top)   / rect.height) * 2 + 1;
+
+  raycaster.setFromCamera(mouse, camera);
+  const targets = rackMeshes.map(m => m.mesh);
+  const hits    = raycaster.intersectObjects(targets);
+
+  if (hits.length > 0) {
+    const hit = hits[0].object;
+    if (hit !== hoveredMesh) {
+      if (hoveredMesh) hoveredMesh.scale.set(1, 1, 1);
+      hoveredMesh = hit;
+      hit.scale.set(1.04, 1.04, 1.04);
+    }
+    const { rackId, slotId } = hit.userData;
+    const d = currentSnapshot[rackId][slotId];
+    const st = tempStatus(d.temp);
+
+    document.getElementById('tt-id').textContent    = `RACK ${String.fromCharCode(65+rackId)} · SLOT ${String(slotId+1).padStart(2,'0')}`;
+    document.getElementById('tt-model').textContent = d.model;
+    document.getElementById('tt-temp').textContent  = `${d.temp}°C`;
+    document.getElementById('tt-cpu').textContent   = `${d.cpu}%`;
+    document.getElementById('tt-power').textContent = `${d.power}W`;
+    document.getElementById('tt-status').textContent = st.label;
+    document.getElementById('tt-status').style.color = st.color;
+
+    tooltip.style.left = (e.clientX - wrap.getBoundingClientRect().left + 14) + 'px';
+    tooltip.style.top  = (e.clientY - wrap.getBoundingClientRect().top  - 60) + 'px';
+    tooltip.classList.add('visible');
+    canvas.style.cursor = 'crosshair';
+  } else {
+    if (hoveredMesh) { hoveredMesh.scale.set(1, 1, 1); hoveredMesh = null; }
+    tooltip.classList.remove('visible');
+    canvas.style.cursor = 'grab';
+  }
+});
+
+canvas.addEventListener('mouseleave', () => {
+  if (hoveredMesh) { hoveredMesh.scale.set(1, 1, 1); hoveredMesh = null; }
+  tooltip.classList.remove('visible');
+});
+
+/* ═══════════════════════════════════════════════════════
+   UPDATE COLORS (animate between snapshots)
+═══════════════════════════════════════════════════════ */
+function updateColors(snapshot) {
+  rackMeshes.forEach(({ mesh, rackId, slotId }) => {
+    const d = snapshot[rackId][slotId];
+    const c = tempColor(d.temp);
+    mesh.material.color.set(c);
+    mesh.material.emissive.copy(c).multiplyScalar(0.4);
+  });
+}
+
+function loadSnapshot(idx) {
+  currentTimeIdx  = idx;
+  currentSnapshot = SIM_DATA[idx];
+  updateColors(currentSnapshot);
+  updateStats(currentSnapshot);
+  updateAlerts(currentSnapshot);
+  updateRackOverview(currentSnapshot);
+  updateTimeline(idx);
+  document.getElementById('time-badge').textContent = `T+${TIME_LABELS[idx]}`;
+}
+
+/* ═══════════════════════════════════════════════════════
+   STATS
+═══════════════════════════════════════════════════════ */
+function updateStats(snapshot) {
+  let peak = 0, sum = 0, count = 0, critical = 0, totalPower = 0;
+  snapshot.forEach(rack => rack.forEach(slot => {
+    peak = Math.max(peak, slot.temp);
+    sum += slot.temp; count++;
+    if (slot.temp >= 70) critical++;
+    totalPower += slot.power;
+  }));
+  const avg = sum / count;
+  const pue = (1.2 + (peak - 20) / 300).toFixed(2);
+  document.getElementById('stat-peak').textContent     = `${peak.toFixed(1)}°C`;
+  document.getElementById('stat-avg').textContent      = `${avg.toFixed(1)}°C`;
+  document.getElementById('stat-critical').textContent = critical;
+  document.getElementById('stat-power').textContent    = `${(totalPower/1000).toFixed(1)} kW`;
+  document.getElementById('stat-pue').textContent      = pue;
+}
+
+/* ═══════════════════════════════════════════════════════
+   ALERTS
+═══════════════════════════════════════════════════════ */
+function updateAlerts(snapshot) {
+  const alerts = [];
+  snapshot.forEach((rack, r) => {
+    rack.forEach((slot, s) => {
+      if (slot.temp >= 65) {
+        alerts.push({
+          id: `RACK-${String.fromCharCode(65+r)}.S${String(s+1).padStart(2,'0')}`,
+          temp: slot.temp,
+          cpu: slot.cpu,
+          power: slot.power,
+          type: slot.temp >= 75 ? 'critical' : 'warning',
+          rackId: r, slotId: s
+        });
+      }
+    });
+  });
+  alerts.sort((a, b) => b.temp - a.temp);
+
+  const list = document.getElementById('alert-list');
+  list.innerHTML = '';
+  if (alerts.length === 0) {
+    list.innerHTML = '<div style="font-size:11px;color:var(--muted);text-align:center;padding:16px 0;">✓ No thermal alerts</div>';
+    return;
+  }
+  alerts.slice(0, 8).forEach(a => {
+    const el = document.createElement('div');
+    el.className = `alert-item ${a.type}`;
+    el.innerHTML = `
+      <div class="alert-header">
+        <span class="alert-id">${a.id}</span>
+        <span class="alert-badge ${a.type}">${a.type.toUpperCase()}</span>
+      </div>
+      <div class="alert-desc">${a.temp}°C · CPU ${a.cpu}% · ${a.power}W</div>
+      <div class="alert-meta">
+        <span>Thermal threshold exceeded</span>
+      </div>
+    `;
+    el.addEventListener('click', () => {
+      // Animate camera to rack
+      const totalW = RACK_COUNT * 1.4 + (RACK_COUNT - 1) * 1.4;
+      const startX = -totalW / 2 + 1.4 / 2;
+      const tx = startX + a.rackId * 2.8;
+      const ty = a.slotId * 0.6 + 0.3;
+      camera.position.set(tx + 5, ty + 5, 12);
+      camera.lookAt(tx, ty, 0);
+      controls.target.set(tx, ty, 0);
+      controls._spherical.setFromVector3(
+        camera.position.clone().sub(controls.target)
+      );
+    });
+    list.appendChild(el);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   RACK OVERVIEW MINI-MAP
+═══════════════════════════════════════════════════════ */
+function updateRackOverview(snapshot) {
+  const grid = document.getElementById('rack-overview');
+  grid.innerHTML = '';
+  snapshot.forEach((rack, r) => {
+    const maxTemp = Math.max(...rack.map(s => s.temp));
+    const c = tempColor(maxTemp);
+    const hex = '#' + c.getHexString();
+    const el = document.createElement('div');
+    el.className = 'rack-mini';
+    el.style.background = hex;
+    el.style.color = maxTemp > 50 ? '#050810' : '#050810';
+    el.title = `Rack ${String.fromCharCode(65+r)} · Peak ${maxTemp.toFixed(0)}°C`;
+    el.textContent = String.fromCharCode(65+r);
+    grid.appendChild(el);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   TIMELINE BUTTONS
+═══════════════════════════════════════════════════════ */
+const peakHours = [false, false, true, false, true, false];
+function buildTimeline() {
+  const tl = document.getElementById('timeline');
+  tl.innerHTML = '';
+  TIME_LABELS.forEach((label, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'time-btn' + (i === 0 ? ' active' : '');
+    const dotColor = peakHours[i] ? '#fc8181' : '#63b3ed';
+    btn.innerHTML = `
+      <div class="time-dot" style="background:${dotColor}"></div>
+      <span class="time-label">${label}</span>
+      ${peakHours[i] ? '<span class="time-peak">PEAK</span>' : ''}
+    `;
+    btn.addEventListener('click', () => loadSnapshot(i));
+    tl.appendChild(btn);
+  });
+}
+
+function updateTimeline(idx) {
+  document.querySelectorAll('.time-btn').forEach((btn, i) => {
+    btn.classList.toggle('active', i === idx);
+  });
+}
+
+/* ═══════════════════════════════════════════════════════
+   PLAYBACK
+═══════════════════════════════════════════════════════ */
+let playing = false;
+let playInterval = null;
+const playBtn = document.getElementById('btn-play');
+
+document.getElementById('btn-prev').addEventListener('click', () => {
+  loadSnapshot((currentTimeIdx + 5) % 6);
+});
+document.getElementById('btn-next').addEventListener('click', () => {
+  loadSnapshot((currentTimeIdx + 1) % 6);
+});
+playBtn.addEventListener('click', () => {
+  playing = !playing;
+  playBtn.textContent = playing ? '⏸' : '▶';
+  playBtn.classList.toggle('active', playing);
+  if (playing) {
+    playInterval = setInterval(() => {
+      loadSnapshot((currentTimeIdx + 1) % 6);
+    }, 1200);
+  } else {
+    clearInterval(playInterval);
+  }
+});
+
+/* ═══════════════════════════════════════════════════════
+   RESIZE
+═══════════════════════════════════════════════════════ */
+function resize() {
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+/* ═══════════════════════════════════════════════════════
+   ANIMATION LOOP
+═══════════════════════════════════════════════════════ */
+let frame = 0;
+function animate() {
+  requestAnimationFrame(animate);
+  frame++;
+
+  // Gentle light animation
+  pointLight1.position.x = Math.sin(frame * 0.008) * 10;
+  pointLight1.position.z = Math.cos(frame * 0.006) * 6;
+  pointLight2.position.x = Math.cos(frame * 0.01) * 8;
+
+  renderer.render(scene, camera);
+}
+
+/* ═══════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════ */
+buildTimeline();
+buildRacks(SIM_DATA[0]);
+loadSnapshot(0);
+resize();
+animate();
+</script>
+</body>
+</html>
